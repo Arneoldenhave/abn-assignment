@@ -17,7 +17,6 @@ final class PlacesViewModel {
     // Exposed to the UI
     var items: [LocationModel] = []
 
-    // Optional: if your ListingState has these flags, keep them too
     var isLoading: Bool = false
     var isRefreshing: Bool = false
     var lastErrorDescription: String?
