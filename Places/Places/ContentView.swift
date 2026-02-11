@@ -9,14 +9,16 @@ import SwiftUI
 
 
 struct ContentView: View {
+    
+    @State var placesRepository: PlacesRepository = .init(remote:
+            .init(
+                networkService: .init(
+                    baseURL:URL(string: "https://raw.githubusercontent.com/abnamrocoesd")!
+                
+                )))
+    
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
+        PlacesScreen(repository: placesRepository)
     }
 }
 

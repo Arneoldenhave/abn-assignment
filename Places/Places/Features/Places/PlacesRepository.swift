@@ -13,3 +13,6 @@ typealias PlacesRepository = DefaultListingRepository<PlacesDataSource, NoLivePl
 // No Live data at the moment
 enum LiveLocationsError: Error, Sendable, Equatable {}
 typealias NoLivePlacesDataSource =  NoLiveListingDataSource<LocationModel,LiveLocationsError>
+
+
+

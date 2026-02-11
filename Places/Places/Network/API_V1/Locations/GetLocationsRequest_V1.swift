@@ -11,10 +11,8 @@ struct GetLocationsRequest_V1 {
 
     func urlRequest(baseURL: URL) -> URLRequest {
         var url = baseURL
-        url.appendPathComponent("locations")
-        url.appendPathComponent("api")
-        url.appendPathComponent("v1")
-
+        url.appendPathComponent("/assignment-ios/main/locations.json")
+ 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         return request
