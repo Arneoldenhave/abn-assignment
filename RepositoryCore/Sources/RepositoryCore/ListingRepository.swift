@@ -10,7 +10,7 @@ import Foundation
 // MARK: - Repository protocol
 
 public protocol ListingRepository: Repository {
-    associatedtype Failure: Error & Sendable
+    associatedtype Failure: Error & Sendable & Equatable
 
     /// Uses default policy configured at init.
     func getList() async throws -> [Item]
