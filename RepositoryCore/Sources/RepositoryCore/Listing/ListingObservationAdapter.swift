@@ -7,30 +7,56 @@
 
 import Foundation
 
+// Owns the Task lifecycle off the @MainActor object.
+private actor TaskCanceller {
+    private var task: Task<Void, Never>?
+
+    func set(_ task: Task<Void, Never>?) {
+        self.task = task
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
+
+    deinit {
+        task?.cancel()
+    }
+}
+
+
+
 #if canImport(Observation)
 import Observation
 
 @available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
+
+
+
 @MainActor
 @Observable
 public final class ListingObservationAdapter<Item: Sendable & Equatable,
                                             Failure: Error & Sendable & Equatable> {
     public private(set) var state: ListingState<Item, Failure> = .init()
 
-    // deinit is nonisolated; mark task as nonisolated(unsafe) so we can cancel safely.
-    public nonisolated(unsafe) var task: Task<Void, Never>?
+    private let canceller = TaskCanceller()
 
     public init(stream: AsyncStream<ListingState<Item, Failure>>) {
-        task = Task { [weak self] in
+        let t = Task { [weak self] in
             guard let self else { return }
             for await next in stream {
-                await MainActor.run { self.state = next }
+                // We're already @MainActor, so just assign.
+                self.state = next
             }
         }
+        Task { await canceller.set(t) }
+    }
+    
+    deinit {
+        let canceller = self.canceller
+        Task { await canceller.cancel() }
     }
 
-    deinit {
-        task?.cancel()
-    }
 }
 #endif
