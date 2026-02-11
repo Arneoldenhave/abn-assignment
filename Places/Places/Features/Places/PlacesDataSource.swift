@@ -11,7 +11,7 @@ import RepositoryCore
 
 public enum PlacesError: Error, Sendable, Equatable {
     case network(NetworkError)
-    case other(String) // optional, if you want a catch-all
+    case other(String)
 
     static func map(_ error: Error) -> PlacesError {
         if let e = error as? PlacesError { return e }
