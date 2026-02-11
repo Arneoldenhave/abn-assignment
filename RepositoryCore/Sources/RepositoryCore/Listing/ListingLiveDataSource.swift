@@ -9,7 +9,7 @@ import Foundation
 
 // MARK: - Live datasource (websocket style)
 
-public protocol ListingLiveDataSource {
+public protocol ListingLiveDataSource: Sendable {
     associatedtype Item: Codable & Hashable & Identifiable & Sendable
     associatedtype Failure: Error & Sendable
 

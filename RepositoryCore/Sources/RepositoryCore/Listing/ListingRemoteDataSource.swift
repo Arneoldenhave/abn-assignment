@@ -8,7 +8,7 @@ import Foundation
 
 // MARK: - Remote datasource
 
-public protocol ListingRemoteDataSource {
+public protocol ListingRemoteDataSource: Sendable {
     associatedtype Item: Codable & Hashable & Identifiable & Sendable
     associatedtype Failure: Error & Sendable
 

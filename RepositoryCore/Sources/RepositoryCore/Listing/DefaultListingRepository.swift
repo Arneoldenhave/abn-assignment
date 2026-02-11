@@ -5,9 +5,15 @@
 //  Created by Arne Oldenhave on 11/02/2026.
 //
 
+//
+//  DefaultListingRepository.swift
+//  RepositoryCore
+//
+
 import Foundation
 
-public final class DefaultListingRepository<
+
+public actor DefaultListingRepository<
     Remote: ListingRemoteDataSource,
     Live: ListingLiveDataSource
 >: ListingRepository
@@ -25,7 +31,6 @@ where
     private let live: Live?
     private let store: ListingStore<Item, Failure>
     private let defaultPolicy: CachePolicy
-    private let now: @Sendable () -> Date
 
     private var liveTask: Task<Void, Never>?
     private var inFlightFetch: Task<[Item], Error>?
@@ -34,18 +39,17 @@ where
         remote: Remote,
         live: Live? = nil,
         store: ListingStore<Item, Failure> = .init(),
-        defaultPolicy: CachePolicy = .cacheFirst,
-        now: @escaping @Sendable () -> Date = Date.init
+        defaultPolicy: CachePolicy = .cacheFirst
     ) {
         self.remote = remote
         self.live = live
         self.store = store
         self.defaultPolicy = defaultPolicy
-        self.now = now
 
-        if let live {
-            startListeningToLiveUpdates(live)
+        if live != nil {
+            Task { await self.startLiveListener() }
         }
+
     }
 
     deinit {
@@ -53,7 +57,10 @@ where
         inFlightFetch?.cancel()
     }
 
-    public func states() -> AsyncStream<State> {
+    // MARK: - ListingRepository
+
+    public nonisolated func states() -> AsyncStream<State> {
+        // ListingStore.stream() must be nonisolated.
         store.stream()
     }
 
@@ -75,6 +82,7 @@ where
             return try await fetchAndHydrate(isUserRefresh: false, hydrateCache: true)
 
         case .networkOnly(let hydrate):
+            // User intent (pull-to-refresh)
             return try await fetchAndHydrate(isUserRefresh: true, hydrateCache: hydrate)
 
         case .networkFirst:
@@ -87,18 +95,15 @@ where
 
         case .cacheFirstWithTTL(let maxAge):
             if let entry {
-                let age = now().timeIntervalSince(entry.cachedAt)
+                let age = Date().timeIntervalSince(entry.cachedAt)
                 if age <= maxAge { return entry.items }
             }
             return try await fetchAndHydrate(isUserRefresh: entry != nil, hydrateCache: true)
 
         case .cacheThenRefresh:
             if let entry {
-                // Return cached immediately, refresh in background.
-                Task { [weak self] in
-                    guard let self else { return }
-                    _ = try? await self.fetchAndHydrate(isUserRefresh: true, hydrateCache: true, throwToCaller: false)
-                }
+                // Return cached immediately, then refresh in background.
+                Task { await self.refreshInBackground() }
                 return entry.items
             } else {
                 return try await fetchAndHydrate(isUserRefresh: false, hydrateCache: true)
@@ -106,7 +111,13 @@ where
         }
     }
 
-    // MARK: - Internal fetch coalescing
+    // MARK: - Background refresh
+
+    private func refreshInBackground() async {
+        _ = try? await fetchAndHydrate(isUserRefresh: true, hydrateCache: true, throwToCaller: false)
+    }
+
+    // MARK: - Core fetch logic (coalesced)
 
     private func fetchAndHydrate(
         isUserRefresh: Bool,
@@ -114,7 +125,7 @@ where
         throwToCaller: Bool = true
     ) async throws -> [Item] {
 
-        // Loading flags
+        // Loading flags (based on whether items already exist)
         let currentState = await store.getState()
         let hasItems = !currentState.items.isEmpty
 
@@ -134,14 +145,14 @@ where
         // Coalesce in-flight remote fetches.
         if let task = inFlightFetch {
             do {
-                let items = try await task.value
-                return items
+                return try await task.value
             } catch {
                 if throwToCaller { throw error }
                 return await store.getState().items
             }
         }
 
+        // Start a new remote fetch.
         let task = Task<[Item], Error> { [remote] in
             try await remote.fetchList()
         }
@@ -149,48 +160,51 @@ where
 
         do {
             let fetched = try await task.value
+            inFlightFetch = nil
+
+            if hydrateCache {
+                await store.setEntry(fetched, cachedAt: Date())
+            }
 
             // Remote success clears lastError (UX rule)
-            if hydrateCache {
-                await store.setEntry(fetched, cachedAt: now())
-            }
             await store.setItems(fetched, clearError: true)
-
-            inFlightFetch = nil
             return fetched
+
         } catch {
             inFlightFetch = nil
 
-            // Map + publish error; do NOT end streams
             if let remoteFailure = error as? Remote.Failure {
-                await store.setError(.remote(remoteFailure))
-                if throwToCaller { throw Failure.remote(remoteFailure) }
+                let failure: Failure = .remote(remoteFailure)
+                await store.setError(failure)
+                if throwToCaller { throw failure }
                 return await store.getState().items
             } else {
-                // Should be rare; still surface something sane by rethrowing original error
-                // (We do NOT add .other(Error) to keep boundary strictly typed.)
+                // Unknown error type: propagate if requested, otherwise swallow and keep current items.
                 if throwToCaller { throw error }
                 return await store.getState().items
             }
         }
     }
 
-    // MARK: - Live updates
+    // MARK: - Live updates (listener started once)
 
-    private func startListeningToLiveUpdates(_ live: Live) {
-        liveTask = Task { [weak self] in
-            guard let self else { return }
+    private func startLiveListener() {
+        guard let live else { return }
+
+        // Cancel any existing listener.
+        liveTask?.cancel()
+
+        liveTask = Task { [weak store] in
+            guard let store else { return }
 
             for await result in live.updates() {
                 switch result {
                 case .success(let items):
-                    // Live success clears lastError (UX rule)
-                    await self.store.setEntry(items, cachedAt: self.now())
-                    await self.store.setItems(items, clearError: true)
+                    await store.setEntry(items, cachedAt: Date())
+                    await store.setItems(items, clearError: true)
 
                 case .failure(let liveFailure):
-                    await self.store.setError(.live(liveFailure))
-                    // Stream continues; client decides if they cancel.
+                    await store.setError(.live(liveFailure))
                 }
             }
         }

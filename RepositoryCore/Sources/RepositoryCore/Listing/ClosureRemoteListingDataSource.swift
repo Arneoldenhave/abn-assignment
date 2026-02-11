@@ -12,7 +12,7 @@ import Foundation
 public struct ClosureRemoteListingDataSource<
     Item: Codable & Hashable & Identifiable & Sendable,
     Failure: Error & Sendable
->: ListingRemoteDataSource {
+>: ListingRemoteDataSource, Sendable {
 
     private let resolver: @Sendable () async throws -> [Item]
 
@@ -30,7 +30,7 @@ public struct ClosureRemoteListingDataSource<
 public struct NoLiveListingDataSource<
     Item: Codable & Hashable & Identifiable & Sendable,
     Failure: Error & Sendable
->: ListingLiveDataSource {
+>: ListingLiveDataSource, Sendable {
 
     public init() {}
 
