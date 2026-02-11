@@ -22,21 +22,3 @@ public protocol ListingRepository: Repository {
     func states() -> AsyncStream<ListingState<Item, Failure>>
 }
 
-// MARK: - Remote datasource
-
-public protocol ListingRemoteDataSource {
-    associatedtype Item: Codable & Hashable & Identifiable & Sendable
-    associatedtype Failure: Error & Sendable
-
-    func fetchList() async throws -> [Item]
-}
-
-// MARK: - Live datasource (websocket style)
-
-public protocol ListingLiveDataSource {
-    associatedtype Item: Codable & Hashable & Identifiable & Sendable
-    associatedtype Failure: Error & Sendable
-
-    /// Client decides what to do with errors; this stream should not terminate due to errors.
-    func updates() -> AsyncStream<Result<[Item], Failure>>
-}
