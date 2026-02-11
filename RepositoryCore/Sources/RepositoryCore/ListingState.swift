@@ -6,6 +6,7 @@
 //
 import Foundation
 
+
 public struct ListingState<Item: Sendable, Failure: Error & Sendable & Equatable>: Sendable, Equatable
 where Item: Equatable {
     public var items: [Item]
