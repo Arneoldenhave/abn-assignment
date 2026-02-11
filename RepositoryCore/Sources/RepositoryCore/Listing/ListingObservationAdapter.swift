@@ -10,17 +10,21 @@ import Foundation
 #if canImport(Observation)
 import Observation
 
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, watchOS 10.0, *)
 @MainActor
 @Observable
-public final class ListingObservationAdapter<Item: Sendable & Equatable, Failure: Error & Sendable & Equatable> {
+public final class ListingObservationAdapter<Item: Sendable & Equatable,
+                                            Failure: Error & Sendable & Equatable> {
     public private(set) var state: ListingState<Item, Failure> = .init()
 
-    private var task: Task<Void, Never>?
+    // deinit is nonisolated; mark task as nonisolated(unsafe) so we can cancel safely.
+    public nonisolated(unsafe) var task: Task<Void, Never>?
 
     public init(stream: AsyncStream<ListingState<Item, Failure>>) {
-        task = Task {
+        task = Task { [weak self] in
+            guard let self else { return }
             for await next in stream {
-                self.state = next
+                await MainActor.run { self.state = next }
             }
         }
     }

@@ -7,12 +7,13 @@
 
 import Foundation
 
-public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & Equatable, Failure: Error & Sendable & Equatable> {
+public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & Equatable,
+                          Failure: Error & Sendable & Equatable> {
+
     public typealias State = ListingState<Item, Failure>
 
     private var entry: CacheEntry<Item>?
     private var state: State
-
     private var continuations: [UUID: AsyncStream<State>.Continuation] = [:]
 
     public init(seed: [Item] = [], seededAt: Date = .init()) {
@@ -24,15 +25,11 @@ public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & E
 
     public func getEntry() -> CacheEntry<Item>? { entry }
 
-    /// Cache set is NOT considered "remote/live success" by itself.
-    /// Callers decide whether to clear errors when setting items.
     public func setEntry(_ items: [Item], cachedAt: Date = .init()) {
         self.entry = CacheEntry(items: items, cachedAt: cachedAt)
     }
 
-    public func clearCache() {
-        self.entry = nil
-    }
+    public func clearCache() { self.entry = nil }
 
     // MARK: State access
 
@@ -53,8 +50,6 @@ public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & E
         broadcast()
     }
 
-    /// Updates items in state and broadcasts.
-    /// If `clearError` is true, clears lastError (for remote/live success).
     public func setItems(_ items: [Item], clearError: Bool) {
         state.items = items
         if clearError { state.lastError = nil }
@@ -63,20 +58,33 @@ public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & E
 
     // MARK: Observation
 
-    public func stream() -> AsyncStream<State> {
+    /// Nonisolated so repositories can return a stream from a sync method.
+    /// All actor state reads/writes happen inside Tasks.
+    public nonisolated func stream() -> AsyncStream<State> {
         AsyncStream { continuation in
             let id = UUID()
-            continuations[id] = continuation
 
-            continuation.yield(state)
+            // Register + immediately yield current state (async hop to actor)
+            Task { [weak self] in
+                guard let self else { return }
+                await self.addContinuation(id: id, continuation: continuation)
+                continuation.yield(await self.getState())
+            }
 
             continuation.onTermination = { [weak self] _ in
-                Task { await self?.removeContinuation(id) }
+                Task { [weak self] in
+                    guard let self else { return }
+                    await self.removeContinuation(id: id)
+                }
             }
         }
     }
 
-    private func removeContinuation(_ id: UUID) {
+    private func addContinuation(id: UUID, continuation: AsyncStream<State>.Continuation) {
+        continuations[id] = continuation
+    }
+
+    private func removeContinuation(id: UUID) {
         continuations[id] = nil
     }
 
