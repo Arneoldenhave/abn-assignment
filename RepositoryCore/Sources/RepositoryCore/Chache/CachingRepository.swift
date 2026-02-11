@@ -7,16 +7,19 @@
 
 import Foundation
 
-public actor CachingRepository<Item: Sendable & Equatable & Hashable & Identifiable, Failure: Error & Sendable & Equatable> {
+public actor CachingRepository<Storage: Store>
+{
+    public typealias Item = Storage.Item
+    public typealias Failure = Storage.Failure
     public typealias State = ListingState<Item, Failure>
 
-    private let store: ListingStore<Item, Failure>
+    private let store: Storage
     private let defaultPolicy: CachePolicy
 
     private var inFlightFetch: Task<[Item], Error>?
 
     public init(
-        store: ListingStore<Item, Failure> = .init(),
+        store: Storage,
         defaultPolicy: CachePolicy = .cacheFirst
     ) {
         self.store = store
