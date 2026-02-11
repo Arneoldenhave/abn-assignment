@@ -21,7 +21,7 @@ extension LocationModel {
     static func from(dto: Location_DTO_V1) -> Self {
         .init(
             id: .init(),
-            title: dto.title,
+            title: dto.name,
             lat: dto.lat,
             lon: dto.long)
     }
@@ -33,7 +33,7 @@ extension Array where Element == LocationModel {
     static func from(dto array: [Location_DTO_V1]) -> [Element] {
         return array.map { .init(
             id: .init(),
-            title: $0.title,
+            title: $0.name,
             lat: $0.lat ,
             lon: $0.long)}
     }

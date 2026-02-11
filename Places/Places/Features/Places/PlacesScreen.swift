@@ -39,11 +39,6 @@ struct PlacesScreen: View {
     }
 
     private func wikipediaURL(for place: LocationModel) -> URL {
-        let q: String = {
-            let t = (place.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return t.isEmpty ? "\(place.lat),\(place.lon)" : t
-        }()
-        let encoded = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        return URL(string: "https://en.wikipedia.org/wiki/Special:Search?search=\(encoded)")!
+        return URL(string: "wikipedia://places?WMFLatitude=\(place.lat)&WMFLongitude=\(place.lon)")!
     }
 }

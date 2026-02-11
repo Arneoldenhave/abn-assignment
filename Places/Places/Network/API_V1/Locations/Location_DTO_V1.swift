@@ -7,7 +7,7 @@
 
 
 public struct Location_DTO_V1: Codable {
-    var title: String?
+    var name: String?
     var lat: Double
     var long: Double
 }
