@@ -6,7 +6,7 @@
 //
 
 import RepositoryCore
-
+import NetworkCore
 
 
 public enum PlacesError: Error, Sendable, Equatable {

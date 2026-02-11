@@ -6,7 +6,7 @@
 //
 
 import Foundation
-
+import NetworkCore
 
 public struct NetworkService: Sendable {
 

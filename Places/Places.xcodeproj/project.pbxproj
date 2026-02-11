@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		259FD7522F3D04E2007BC91B /* RepositoryCore in Frameworks */ = {isa = PBXBuildFile; productRef = 259FD7512F3D04E2007BC91B /* RepositoryCore */; };
+		259FD7DC2F3D2884007BC91B /* NetworkCore in Frameworks */ = {isa = PBXBuildFile; productRef = 259FD7DB2F3D2884007BC91B /* NetworkCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +57,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				259FD7DC2F3D2884007BC91B /* NetworkCore in Frameworks */,
 				259FD7522F3D04E2007BC91B /* RepositoryCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -126,6 +128,7 @@
 			name = Places;
 			packageProductDependencies = (
 				259FD7512F3D04E2007BC91B /* RepositoryCore */,
+				259FD7DB2F3D2884007BC91B /* NetworkCore */,
 			);
 			productName = Places;
 			productReference = 25E3B2892F3D012200F0201D /* Places.app */;
@@ -211,6 +214,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */,
+				259FD7B32F3D285E007BC91B /* XCLocalSwiftPackageReference "../NetworkCore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 25E3B28A2F3D012200F0201D /* Products */;
@@ -577,6 +581,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		259FD7B32F3D285E007BC91B /* XCLocalSwiftPackageReference "../NetworkCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../NetworkCore;
+		};
 		25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../RepositoryCore;
@@ -588,6 +596,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */;
 			productName = RepositoryCore;
+		};
+		259FD7DB2F3D2884007BC91B /* NetworkCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 259FD7B32F3D285E007BC91B /* XCLocalSwiftPackageReference "../NetworkCore" */;
+			productName = NetworkCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
