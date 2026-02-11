@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		259FD7522F3D04E2007BC91B /* RepositoryCore in Frameworks */ = {isa = PBXBuildFile; productRef = 259FD7512F3D04E2007BC91B /* RepositoryCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		25E3B2972F3D012400F0201D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				259FD7522F3D04E2007BC91B /* RepositoryCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -72,12 +77,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		259FD7502F3D04E2007BC91B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		25E3B2802F3D012200F0201D = {
 			isa = PBXGroup;
 			children = (
 				25E3B28B2F3D012200F0201D /* Places */,
 				25E3B2992F3D012400F0201D /* PlacesTests */,
 				25E3B2A32F3D012400F0201D /* PlacesUITests */,
+				259FD7502F3D04E2007BC91B /* Frameworks */,
 				25E3B28A2F3D012200F0201D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -112,6 +125,7 @@
 			);
 			name = Places;
 			packageProductDependencies = (
+				259FD7512F3D04E2007BC91B /* RepositoryCore */,
 			);
 			productName = Places;
 			productReference = 25E3B2892F3D012200F0201D /* Places.app */;
@@ -195,6 +209,9 @@
 			);
 			mainGroup = 25E3B2802F3D012200F0201D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 25E3B28A2F3D012200F0201D /* Products */;
 			projectDirPath = "";
@@ -558,6 +575,21 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../RepositoryCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		259FD7512F3D04E2007BC91B /* RepositoryCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 25E3B2B32F3D037600F0201D /* XCLocalSwiftPackageReference "../RepositoryCore" */;
+			productName = RepositoryCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 25E3B2812F3D012200F0201D /* Project object */;
 }
