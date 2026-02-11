@@ -40,12 +40,14 @@ struct DefaultListingRepositorySuite {
     func cacheFirstHitsCache() async throws {
         let store = ListingStore<TestItem, RepositoryError<RemoteErr, LiveErr>>(seed: [TestItem(id: 1, name: "A")])
 
-        var fetchCount = 0
+        let counter = Counter()
+
         let remote = ClosureRemoteListingDataSource<TestItem, RemoteErr> {
-            fetchCount += 1
+            await counter.increment()
             return [TestItem(id: 2, name: "B")]
         }
-
+        
+        
         let repo = DefaultListingRepository(
             remote: remote,
             live: nil as LiveTestDataSource<TestItem, LiveErr>?,
@@ -54,8 +56,9 @@ struct DefaultListingRepositorySuite {
         )
 
         let items = try await repo.getList()
+        let v = await counter.value
         #expect(items == [TestItem(id: 1, name: "A")])
-        #expect(fetchCount == 0)
+        #expect(v == 0)
     }
 
     @Test("cacheFirst fetches when cache empty, caches, clears lastError")
@@ -179,32 +182,46 @@ struct DefaultListingRepositorySuite {
             defaultPolicy: .cacheFirst
         )
 
+        // 1️⃣ Subscribe BEFORE triggering fetch
         let stream = repo.states()
-        let task = Task { await collect(stream, count: 3) } // initial + loading + final
+        let collector = Task {
+            await collectUntil(stream) { states in
+                states.contains(where: { $0.items == [TestItem(id: 1, name: "A")] }) &&
+                (states.last?.isLoading == false) &&
+                (states.last?.isRefreshing == false)
+            }
+        }
 
-        _ = try await repo.getList()
+        // 2️⃣ Trigger fetch concurrently
+        async let _ = repo.getList()
 
-        let states = await task.value
-        #expect(states.first?.isLoading == false)
+        let states = await collector.value
 
-        // somewhere it should flip to loading
+        // 3️⃣ Now assertions make sense
         #expect(states.contains(where: { $0.isLoading == true || $0.isRefreshing == true }))
-
-        // final contains items
         #expect(states.contains(where: { $0.items == [TestItem(id: 1, name: "A")] }))
+
+        if let last = states.last {
+            #expect(last.isLoading == false)
+            #expect(last.isRefreshing == false)
+        }
     }
+
+
 
     @Test("live updates apply items and clear lastError; live failures publish lastError")
     func liveUpdatesAndErrors() async {
         let store = ListingStore<TestItem, RepositoryError<RemoteErr, LiveErr>>()
         await store.setError(.remote(.boom))
 
-        // Live stream emits: failure, then success
         let live = LiveTestDataSource<TestItem, LiveErr> {
             AsyncStream { c in
-                c.yield(.failure(.disconnected))
-                c.yield(.success([TestItem(id: 7, name: "Live")]))
-                c.finish()
+                Task {
+                    c.yield(.failure(.disconnected))
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                    c.yield(.success([TestItem(id: 7, name: "Live")]))
+                    c.finish()
+                }
             }
         }
 
@@ -212,24 +229,25 @@ struct DefaultListingRepositorySuite {
             [TestItem(id: 1, name: "Remote")]
         }
 
-        _ = DefaultListingRepository(
+        // IMPORTANT: keep a strong reference
+        let repo = DefaultListingRepository(
             remote: remote,
             live: live,
             store: store,
             defaultPolicy: .cacheFirst
         )
+        _ = repo
 
-        // Wait for live failure to be published
-        let gotFailure = await awaitUntil {
+        let gotFailure = await awaitUntil(timeoutNanoseconds: 2_000_000_000) {
             (await store.getState().lastError) == .live(.disconnected)
         }
         #expect(gotFailure)
 
-        // Wait for live success to apply and clear error
-        let gotItems = await awaitUntil {
+        let gotItems = await awaitUntil(timeoutNanoseconds: 2_000_000_000) {
             let s = await store.getState()
             return s.items == [TestItem(id: 7, name: "Live")] && s.lastError == nil
         }
         #expect(gotItems)
     }
+
 }

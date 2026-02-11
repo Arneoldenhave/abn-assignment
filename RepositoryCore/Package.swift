@@ -6,7 +6,8 @@ import PackageDescription
 let package = Package(
     name: "RepositoryCore",
     platforms: [
-        .iOS(.v13)
+        .iOS(.v13),
+        .macOS(.v15)
         
     ],
     products: [
