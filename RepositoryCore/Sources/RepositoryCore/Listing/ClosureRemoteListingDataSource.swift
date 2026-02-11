@@ -10,7 +10,7 @@ import Foundation
 // MARK: - Closure remote datasource
 
 public struct ClosureRemoteListingDataSource<
-    Item: Codable & Hashable & Identifiable & Sendable,
+    Item: Hashable & Identifiable & Sendable,
     Failure: Error & Sendable
 >: ListingRemoteDataSource, Sendable {
 
@@ -28,7 +28,7 @@ public struct ClosureRemoteListingDataSource<
 // MARK: - No-live datasource
 
 public struct NoLiveListingDataSource<
-    Item: Codable & Hashable & Identifiable & Sendable,
+    Item: Hashable & Identifiable & Sendable,
     Failure: Error & Sendable
 >: ListingLiveDataSource, Sendable {
 

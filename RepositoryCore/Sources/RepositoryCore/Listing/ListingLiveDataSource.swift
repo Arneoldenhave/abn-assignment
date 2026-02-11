@@ -10,7 +10,7 @@ import Foundation
 // MARK: - Live datasource (websocket style)
 
 public protocol ListingLiveDataSource: Sendable {
-    associatedtype Item: Codable & Hashable & Identifiable & Sendable
+    associatedtype Item: Hashable & Identifiable & Sendable
     associatedtype Failure: Error & Sendable
 
     /// Client decides what to do with errors; this stream should not terminate due to errors.

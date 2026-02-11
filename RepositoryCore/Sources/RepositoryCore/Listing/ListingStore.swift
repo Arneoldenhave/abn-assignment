@@ -7,7 +7,7 @@
 
 import Foundation
 
-public actor ListingStore<Item: Codable & Hashable & Identifiable & Sendable & Equatable,
+public actor ListingStore<Item: Hashable & Identifiable & Sendable & Equatable,
                           Failure: Error & Sendable & Equatable> {
 
     public typealias State = ListingState<Item, Failure>

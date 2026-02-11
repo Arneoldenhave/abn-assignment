@@ -6,5 +6,5 @@
 //
 
 public protocol Repository {
-    associatedtype Item: Codable & Hashable & Identifiable & Sendable
+    associatedtype Item: Hashable & Identifiable & Sendable
 }
