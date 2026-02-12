@@ -29,25 +29,41 @@ actor FakeCachingRepo: CachingRepository {
 
     let defaultPolicy: CachePolicy
 
-    // State for assertions
+    // Internal state
+    private var localItems: [M] = []
+    internal var remoteItems: [M] = []
+    private var localThrows: Error?
+    private var remoteThrows: Error?
+    private var cachedTimestamp: Date?
+
+    // Counters
     private(set) var localFetchCount = 0
     private(set) var remoteFetchCount = 0
     private(set) var storeCount = 0
-
-    // Controllable behavior
-    var localItems: [M] = []
-    var remoteItems: [M] = []
-    var localThrows: Error?
-    var remoteThrows: Error?
-
-    // TTL timestamp
-    var cachedTimestamp: Date?
 
     init(defaultPolicy: CachePolicy = .cacheFirst) {
         self.defaultPolicy = defaultPolicy
     }
 
-    // MARK: - Hooks used by CachePolicy extension
+    // MARK: - Test setup helpers (THIS IS THE KEY)
+
+    func setLocalItems(_ items: [M]) {
+        self.localItems = items
+    }
+
+    func setRemoteItems(_ items: [M]) {
+        self.remoteItems = items
+    }
+
+    func setRemoteError(_ error: Error?) {
+        self.remoteThrows = error
+    }
+
+    func setCachedTimestamp(_ date: Date?) {
+        self.cachedTimestamp = date
+    }
+
+    // MARK: - Hooks used by policy extension
 
     func fetchAllLocal() async throws -> [M] {
         localFetchCount += 1
@@ -71,17 +87,18 @@ actor FakeCachingRepo: CachingRepository {
         cachedTimestamp
     }
 
-    // MARK: - Repository CRUD (not needed for policy tests; implement trivially)
+    // MARK: - Repository CRUD (minimal)
 
-    func fetchById(_ id: M.ID) async throws -> M? { localItems.first { $0.id == id } }
+    func fetchById(_ id: M.ID) async throws -> M? {
+        localItems.first { $0.id == id }
+    }
 
     func upsert(_ item: M) async throws {
-        if let idx = localItems.firstIndex(where: { $0.id == item.id }) { localItems[idx] = item }
-        else { localItems.append(item) }
+        localItems.append(item)
     }
 
     func upsert(_ items: [M]) async throws {
-        for item in items { try await upsert(item) }
+        localItems.append(contentsOf: items)
     }
 
     func deleteById(_ id: M.ID) async throws {
