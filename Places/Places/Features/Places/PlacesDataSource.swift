@@ -9,7 +9,7 @@ import RepositoryCore
 import NetworkCore
 
 
-public enum PlacesError: Error, Sendable, Equatable {
+public enum PlacesError: RepositoryCore.Err {
     case network(NetworkError)
     case other(String)
 
@@ -21,24 +21,3 @@ public enum PlacesError: Error, Sendable, Equatable {
 }
 
 
-public struct PlacesDataSource: ListingRemoteDataSource, Sendable {
-
-    public typealias Item = LocationModel
-    public typealias Failure = PlacesError
-
-    private let networkService: NetworkService
-
-    public init(networkService: NetworkService) {
-        self.networkService = networkService
-    }
-    
-    public func fetchList() async throws -> [LocationModel] {
-        do {
-            let response = try await networkService.getLocationsV1()
-            return .from(dto: response.locations)
-        } catch {
-            throw PlacesError.map(error)
-        }
-    }
-
-}

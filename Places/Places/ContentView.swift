@@ -10,15 +10,11 @@ import SwiftUI
 
 struct ContentView: View {
     
-    @State var placesRepository: PlacesRepository = .init(remote:
-            .init(
-                networkService: .init(
-                    baseURL:URL(string: "https://raw.githubusercontent.com/abnamrocoesd")!
-                
-                )))
+    let repo = PlacesRepository(networkService: ProductionNetworkService.production)
     
+
     var body: some View {
-        PlacesScreen(repository: placesRepository)
+        PlacesScreen(repository: repo)
     }
 }
 

@@ -12,9 +12,9 @@ struct PlacesScreen: View {
     @State private var vm: PlacesViewModel
 
     init(repository: PlacesRepository) {
-        _vm = State(initialValue: PlacesViewModel(repository: repository))
+        self.vm = .init(repository: repository)
     }
-
+    
     var body: some View {
         List {
             ForEach(vm.items) { place in
@@ -29,8 +29,8 @@ struct PlacesScreen: View {
             }
         }
         .navigationTitle("Places")
-        .task { vm.update() }
-        .refreshable { vm.refresh() }
+        .task { await vm.update() }
+        .refreshable { await vm.refresh() }
     }
 
     private func displayTitle(for place: LocationModel) -> String {

@@ -6,14 +6,17 @@
 //
 
 import Foundation
+import RepositoryCore
 
-public struct LocationModel: Hashable & Identifiable & Sendable {
+public struct LocationModel {
     public var id: UUID
     var title: String?
     var lat: Double
     var lon: Double
 }
 
+
+extension LocationModel: RepositoryCore.Model {}
 
 
 extension LocationModel {

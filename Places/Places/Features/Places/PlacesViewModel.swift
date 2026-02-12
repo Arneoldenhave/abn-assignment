@@ -6,59 +6,49 @@
 //
 
 import Foundation
-
 import RepositoryCore
+import Observation
 
 @Observable
 final class PlacesViewModel {
 
     private let repository: PlacesRepository
 
-    // Exposed to the UI
-    var items: [LocationModel] = []
-
-    var isLoading: Bool = false
-    var isRefreshing: Bool = false
-    var lastErrorDescription: String?
-
-    private var statesTask: Task<Void, Never>?
+    // Exposed to UI
+    private(set) var items: [LocationModel] = []
+    private(set) var isLoading: Bool = false
+    private(set) var isRefreshing: Bool = false
+    private(set) var lastErrorDescription: String?
 
     init(repository: PlacesRepository) {
         self.repository = repository
     }
 
-    deinit {
-        statesTask?.cancel()
-    }
+    /// Initial load (idempotent-ish at VM level).
+    func update() async {
+        guard !isLoading else { return }
+        isLoading = true
+        lastErrorDescription = nil
+        defer { isLoading = false }
 
-    /// Start listening to repository state updates and kick off an initial load.
-    func update() {
-        // Avoid multiple listeners
-        statesTask?.cancel()
-
-        statesTask = Task { [weak self] in
-            guard let self else { return }
-
-            // 1) Start listening to states
-            Task { [weak self] in
-                guard let self else { return }
-                for await state in repository.states() {
-                    self.items = state.items
-                    self.isLoading = state.isLoading
-                    self.isRefreshing = state.isRefreshing
-                    self.lastErrorDescription = state.lastError.map { "\($0)" }
-                }
-            }
-
-            // 2) Trigger initial fetch (policy is handled inside repository)
-            _ = try? await repository.getList()
+        do {
+            items = try await repository.fetchAll()
+        } catch {
+            lastErrorDescription = String(describing: error)
         }
     }
 
-    /// Optional: explicitly refresh (pull-to-refresh)
-    func refresh() {
-        Task {
-            _ = try? await repository.getList(overridePolicy: .networkOnly(hydrate: true))
+    /// Pull-to-refresh
+    func refresh() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        lastErrorDescription = nil
+        defer { isRefreshing = false }
+
+        do {
+            items = try await repository.refresh()
+        } catch {
+            lastErrorDescription = String(describing: error)
         }
     }
 }
