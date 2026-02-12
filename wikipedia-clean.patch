@@ -1,0 +1,222 @@
+diff --git a/Wikipedia/Code/NSUserActivity+WMFExtensions.m b/Wikipedia/Code/NSUserActivity+WMFExtensions.m
+index 5779781771..6f25e3335c 100644
+--- a/Wikipedia/Code/NSUserActivity+WMFExtensions.m
++++ b/Wikipedia/Code/NSUserActivity+WMFExtensions.m
+@@ -59,21 +59,82 @@ + (instancetype)wmf_contentActivityWithURL:(NSURL *)url {
+     return activity;
+ }
+ 
++
++// This function handles linking to PLaces VC via URL
++// 1. Article liking
++// 2. Place location longitude and latitude linking
+ + (instancetype)wmf_placesActivityWithURL:(NSURL *)activityURL {
+     NSURLComponents *components = [NSURLComponents componentsWithURL:activityURL resolvingAgainstBaseURL:NO];
++
++    NSString *latString = nil;
++    NSString *lonString = nil;
+     NSURL *articleURL = nil;
++
+     for (NSURLQueryItem *item in components.queryItems) {
+         if ([item.name isEqualToString:@"WMFArticleURL"]) {
+-            NSString *articleURLString = item.value;
+-            articleURL = [NSURL URLWithString:articleURLString];
+-            break;
++            articleURL = [NSURL URLWithString:item.value];
++        } else if ([item.name isEqualToString:WMFPlacesLatitudeKey]) {
++            latString = item.value;
++        } else if ([item.name isEqualToString:WMFPlacesLongitudeKey]) {
++            lonString = item.value;
+         }
+     }
++
+     NSUserActivity *activity = [self wmf_pageActivityWithName:@"Places"];
+-    activity.webpageURL = articleURL;
++
++    NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
++    if (activity.userInfo) {
++        [userInfo addEntriesFromDictionary:activity.userInfo];
++    }
++
++    if (latString && lonString) {
++        userInfo[WMFPlacesLatitudeKey]  = @([latString doubleValue]);
++        userInfo[WMFPlacesLongitudeKey] = @([lonString doubleValue]);
++        activity.userInfo = [userInfo copy];
++
++    } else if (articleURL) {
++        activity.webpageURL = articleURL;
++        activity.userInfo = [userInfo copy];
++    }
++
++    return activity;
++}
++
++
++
++// Keys (optional but recommended so you don’t typo them)
++static NSString * const WMFPlacesLatitudeKey  = @"WMFLatitude";
++static NSString * const WMFPlacesLongitudeKey = @"WMFLongitude";
++
++// Build a Places activity that carries coordinates in userInfo
+++ (NSUserActivity *)wmf_placesActivityWithLatitude:(double)latitude longitude:(double)longitude {
++    NSUserActivity *activity = [self wmf_pageActivityWithName:@"Places"]; // sets WMFPage=Places in userInfo already
++
++    NSMutableDictionary *userInfo = [NSMutableDictionary dictionary];
++    if (activity.userInfo) {
++        // wmf_pageActivityWithName: sets userInfo (immutable). Make a mutable copy.
++        [userInfo addEntriesFromDictionary:activity.userInfo];
++    }
++
++    // Store as numbers (preferred) — easier/safer than strings later
++    userInfo[WMFPlacesLatitudeKey]  = @(latitude);
++    userInfo[WMFPlacesLongitudeKey] = @(longitude);
++
++    activity.userInfo = [userInfo copy];
++
++    // Optional: also put coordinates into the activity’s webpageURL so it round-trips via your existing URL parsing
++    // wikipedia://places?WMFLatitude=...&WMFLongitude=...
++    NSURLComponents *components = [NSUserActivity wmf_baseURLComponentsForActivityOfType:WMFUserActivityTypePlaces];
++    components.queryItems = @[
++        [NSURLQueryItem queryItemWithName:WMFPlacesLatitudeKey value:[NSString stringWithFormat:@"%.8f", latitude]],
++        [NSURLQueryItem queryItemWithName:WMFPlacesLongitudeKey value:[NSString stringWithFormat:@"%.8f", longitude]]
++    ];
++    activity.webpageURL = components.URL;
++
+     return activity;
+ }
+ 
++
+ + (instancetype)wmf_exploreViewActivity {
+     NSUserActivity *activity = [self wmf_pageActivityWithName:@"Explore"];
+     return activity;
+diff --git a/Wikipedia/Code/PlacesViewController.swift b/Wikipedia/Code/PlacesViewController.swift
+index 6598f09918..273667f90b 100644
+--- a/Wikipedia/Code/PlacesViewController.swift
++++ b/Wikipedia/Code/PlacesViewController.swift
+@@ -56,6 +56,15 @@ class PlacesViewController: ArticleLocationCollectionViewController, UISearchBar
+     fileprivate var searching: Bool = false
+     // SINGLETONTODO
+     fileprivate let imageController = MWKDataStore.shared().cacheController.imageCache
++    
++    // If handle has been called on VS we store the location here
++    // It is consumed on viewDidAppear. This is so we don't interfere
++    // with the user's location update code that is trigged in viewDidLoad.
++    fileprivate var deepLinkLocation : CLLocation?
++    // Is used to cache deeplink if VC is not initialised.
++    // Set in viewDidLoad
++    fileprivate var isInitialised: Bool = false
++    
+ 
+     fileprivate var _displayCountForTopPlaces: Int?
+     fileprivate var displayCountForTopPlaces: Int {
+@@ -230,6 +239,14 @@ class PlacesViewController: ArticleLocationCollectionViewController, UISearchBar
+ 
+     override func viewDidAppear(_ animated: Bool) {
+         super.viewDidAppear(animated)
++        // Arne Odenhave 11-FEB-2025
++        // I don't do it in ViewDidLoad because user might deeplink from other app while this view is already loaded.
++        // Also to let any animations play before navigating to
++        // @TODO: reconsider imperative public VC methods calling pattern.
++        if let location = self.deepLinkLocation {
++            self.zoomAndPanMapView(toLocation: location)
++            deepLinkLocation = nil
++        }
+         ArticleTabsFunnel.shared.logIconImpression(interface: .places, project: nil)
+     }
+ 
+@@ -1227,7 +1244,33 @@ class PlacesViewController: ArticleLocationCollectionViewController, UISearchBar
+         }
+     }
+ 
+-
++    // Arne Oldenhave FEB-11-2025
++    // @TODO: Reconsider the pattern of having public methods called on VC's. Ideally VS's get dependencies injected on init and manage their own state from there. Since we are already calling public methods on this VC I followed that pattern.
++    @objc public func handlePlacesDeepLink(latitude: NSNumber, longitude: NSNumber ) {
++        // Since deepLinking follows UserActivity pattern VC might not be initialised yet (read my TODO above).
++        // Therefore we store the coordinates and consume them once viewHasAppeared.
++        // I don't do it in ViewDidLoad because user might deeplink from other app while this view is already loaded. Also on ViewDidLoad user's location get's provided and give to mapKit. Let's not interfere with that.
++        
++        
++        deepLinkLocation = nil
++        
++        let location : CLLocation = .init(
++            latitude: CLLocationDegrees(truncating: latitude),
++            longitude: CLLocationDegrees(truncating: longitude))
++        
++    
++        if self.isInitialised {
++            // if app is already running and VC is already visible
++            self.zoomAndPanMapView(toLocation: location)
++            return
++        }
++       
++        // store in case VC not initialised.
++        self.deepLinkLocation = .init(
++            latitude: CLLocationDegrees(truncating: latitude),
++            longitude: CLLocationDegrees(truncating: longitude))
++    }
++    
+     @objc func updateViewModeFromSegmentedControl() {
+ 
+         if let scopeIndex = navigationItem.searchController?.searchBar.selectedScopeButtonIndex {
+diff --git a/Wikipedia/Code/WMFAppViewController.m b/Wikipedia/Code/WMFAppViewController.m
+index 6a03b5a0a3..afa6252c96 100644
+--- a/Wikipedia/Code/WMFAppViewController.m
++++ b/Wikipedia/Code/WMFAppViewController.m
+@@ -1225,6 +1225,8 @@ - (void)navigateToActivityNotification:(NSNotification *)note {
+     }
+ }
+ 
++
++
+ - (BOOL)processUserActivity:(NSUserActivity *)activity animated:(BOOL)animated completion:(dispatch_block_t)done {
+     if (![self canProcessUserActivity:activity]) {
+         done();
+@@ -1245,17 +1247,43 @@ - (BOOL)processUserActivity:(NSUserActivity *)activity animated:(BOOL)animated c
+             [self setSelectedIndex:WMFAppTabTypeMain];
+             [self.currentTabNavigationController popToRootViewControllerAnimated:animated];
+             break;
++
+         case WMFUserActivityTypePlaces: {
+             [self dismissPresentedViewControllers];
++
++            // 1. Switch to Places tab
+             [self setSelectedIndex:WMFAppTabTypePlaces];
++
++            // 2. Reset Places navigation stack
+             [self.currentTabNavigationController popToRootViewControllerAnimated:animated];
++
++            WMFPlacesViewController *placesVC = self.placesViewController;
++
++            // 3. Always force map mode for deep links
++            [placesVC updateViewModeToMap];
++
++            NSDictionary *userInfo = activity.userInfo;
++
++            NSNumber *latitude  = userInfo[@"WMFLatitude"];
++            NSNumber *longitude = userInfo[@"WMFLongitude"];
++
++            // 4. Coordinate-based Places deep link (highest priority)
++            if (latitude && longitude) {
++                [placesVC handlePlacesDeepLinkWithLatitude:latitude longitude:longitude];
++                break;
++            }
++
++            // 5. Article-based Places deep link (existing behavior)
+             NSURL *articleURL = activity.wmf_linkURL;
+             if (articleURL) {
+-                // For "View on a map" action to succeed, view mode has to be set to map.
+-                [[self placesViewController] updateViewModeToMap];
+-                [[self placesViewController] showArticleURL:articleURL];
++                [placesVC showArticleURL:articleURL];
++                break;
+             }
+-        } break;
++
++            // 6. Fallback: just show Places normally
++            break;
++        }
++
+         case WMFUserActivityTypeContent: {
+             [self dismissPresentedViewControllers];
+             [self setSelectedIndex:WMFAppTabTypeMain];
