@@ -7,10 +7,10 @@
 import Foundation
 
 public enum CachePolicy: Sendable, Equatable {
-    case cacheFirst
-    case networkFirst
-    case cacheThenRefresh
     case cacheOnly
+    case cacheFirst
     case networkOnly(hydrate: Bool = true)
-    case cacheFirstWithTTL(maxAge: TimeInterval)
+    case networkFirst
+    case cacheFirstWithTTL(TimeInterval)
+    case cacheThenRefresh
 }

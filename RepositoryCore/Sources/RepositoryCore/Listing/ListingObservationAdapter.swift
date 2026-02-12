@@ -38,11 +38,11 @@ import Observation
 @Observable
 public final class ListingObservationAdapter<Item: Sendable & Equatable,
                                             Failure: Error & Sendable & Equatable> {
-    public private(set) var state: ListingState<Item, Failure> = .init()
+    public private(set) var state: RepoState<Item, Failure> = .init()
 
     private let canceller = TaskCanceller()
 
-    public init(stream: AsyncStream<ListingState<Item, Failure>>) {
+    public init(stream: AsyncStream<RepoState<Item, Failure>>) {
         let t = Task { [weak self] in
             guard let self else { return }
             for await next in stream {

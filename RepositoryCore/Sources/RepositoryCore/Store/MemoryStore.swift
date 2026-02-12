@@ -7,90 +7,37 @@
 
 import Foundation
 
-public actor MemoryListingStore<
-    Item: Hashable & Identifiable & Sendable & Equatable,
-    Failure: Error & Sendable & Equatable
->: Store {
 
-    public typealias State = ListingState<Item, Failure>
+public actor MemoryStorage<M: Model>: Storage {
+    public typealias Failure = Never
 
-    private var entry: CacheEntry<Item>?
-    private var state: State
-    private var continuations: [UUID: AsyncStream<State>.Continuation] = [:]
+    private var dict: [M.ID: M] = [:]
 
-    public init(seed: [Item] = [], seededAt: Date = .init()) {
-        self.entry = seed.isEmpty ? nil : CacheEntry(items: seed, cachedAt: seededAt)
-        self.state = State(items: seed, isLoading: false, isRefreshing: false, lastError: nil)
+    public init(seed: [M] = []) {
+        for item in seed { dict[item.id] = item }
     }
 
-    // MARK: Cache access
-
-    public func getEntry() async -> CacheEntry<Item>? { entry }
-
-    public func setEntry(_ items: [Item], cachedAt: Date = .init()) async {
-        self.entry = CacheEntry(items: items, cachedAt: cachedAt)
+    public func fetchAll() async throws -> [M] {
+        Array(dict.values)
     }
 
-    public func clearCache() async { self.entry = nil }
-
-    // MARK: State access
-
-    public func getState() async -> State { state }
-
-    public func setLoading(_ loading: Bool) async {
-        state.isLoading = loading
-        broadcast()
+    public func fetchById(_ id: M.ID) async throws -> M? {
+        dict[id]
     }
 
-    public func setRefreshing(_ refreshing: Bool) async {
-        state.isRefreshing = refreshing
-        broadcast()
+    public func upsert(_ item: M) async throws {
+        dict[item.id] = item
     }
 
-    public func setError(_ error: Failure?) async {
-        state.lastError = error
-        broadcast()
+    public func upsert(_ items: [M]) async throws {
+        for item in items { dict[item.id] = item }
     }
 
-    public func setItems(_ items: [Item], clearError: Bool) async {
-        state.items = items
-        if clearError { state.lastError = nil }
-        broadcast()
+    public func deleteById(_ id: M.ID) async throws {
+        dict[id] = nil
     }
 
-    // MARK: Observation
-
-    // This can remain nonisolated; protocol doesn't require it either way.
-    public nonisolated func stream() -> AsyncStream<State> {
-        AsyncStream { continuation in
-            let id = UUID()
-
-            Task { [weak self] in
-                guard let self else { return }
-                await self.addContinuation(id: id, continuation: continuation)
-                continuation.yield(await self.getState())
-            }
-
-            continuation.onTermination = { [weak self] _ in
-                Task { [weak self] in
-                    guard let self else { return }
-                    await self.removeContinuation(id: id)
-                }
-            }
-        }
-    }
-
-    private func addContinuation(id: UUID, continuation: AsyncStream<State>.Continuation) {
-        continuations[id] = continuation
-    }
-
-    private func removeContinuation(id: UUID) {
-        continuations[id] = nil
-    }
-
-    private func broadcast() {
-        for c in continuations.values {
-            c.yield(state)
-        }
+    public func deleteAll() async throws {
+        dict.removeAll()
     }
 }

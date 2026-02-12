@@ -11,7 +11,7 @@ public protocol Store: Sendable {
     associatedtype Item: Hashable & Identifiable & Sendable & Equatable
     associatedtype Failure: Error & Sendable & Equatable
 
-    typealias State = ListingState<Item, Failure>
+    typealias State = RepoState<Item, Failure>
 
     // Cache access
     func getEntry() async -> CacheEntry<Item>?
