@@ -4,96 +4,96 @@
 //
 //  Created by Arne Oldenhave on 11/02/2026.
 //
-
 import Foundation
 import Testing
 @testable import RepositoryCore
 
+// MARK: - Test Model
 
-actor Counter {
-    private(set) var value = 0
-    func increment() { value += 1 }
-}
-
-let counter = Counter()
-
-let remote = ClosureRemoteListingDataSource<TestItem, RemoteErr> {
-    await counter.increment()
-    return [TestItem(id: 2, name: "B")]
-}
-
-
-
-struct TestItem: Codable, Hashable, Identifiable, Sendable, Equatable {
+struct TestModel: Model, Equatable {
     let id: Int
     let name: String
 }
 
-enum RemoteErr: Error, Sendable, Equatable {
+// MARK: - Test Error
+
+enum TestError: Err, Equatable {
     case boom
 }
 
-enum LiveErr: Error, Sendable, Equatable {
-    case disconnected
-}
+// MARK: - A controllable fake repo that uses your protocol extension logic
 
-struct LiveTestDataSource<Item: Codable & Hashable & Identifiable & Sendable & Equatable,
-                          Failure: Error & Sendable & Equatable>: ListingLiveDataSource, Sendable {
+actor FakeCachingRepo: CachingRepository {
+    typealias M = TestModel
+    typealias Failure = TestError
 
-    private let makeStream: @Sendable () -> AsyncStream<Result<[Item], Failure>>
+    let defaultPolicy: CachePolicy
 
-    init(_ makeStream: @escaping @Sendable () -> AsyncStream<Result<[Item], Failure>>) {
-        self.makeStream = makeStream
+    // State for assertions
+    private(set) var localFetchCount = 0
+    private(set) var remoteFetchCount = 0
+    private(set) var storeCount = 0
+
+    // Controllable behavior
+    var localItems: [M] = []
+    var remoteItems: [M] = []
+    var localThrows: Error?
+    var remoteThrows: Error?
+
+    // TTL timestamp
+    var cachedTimestamp: Date?
+
+    init(defaultPolicy: CachePolicy = .cacheFirst) {
+        self.defaultPolicy = defaultPolicy
     }
 
-    func updates() -> AsyncStream<Result<[Item], Failure>> {
-        makeStream()
+    // MARK: - Hooks used by CachePolicy extension
+
+    func fetchAllLocal() async throws -> [M] {
+        localFetchCount += 1
+        if let localThrows { throw localThrows }
+        return localItems
     }
-}
 
-func collectUntil<T: Sendable>(
-    _ stream: AsyncStream<T>,
-    timeoutNanoseconds: UInt64 = 1_000_000_000,
-    _ done: @escaping @Sendable ([T]) -> Bool
-) async -> [T] {
-    var out: [T] = []
-    var it = stream.makeAsyncIterator()
-
-    let deadline = DispatchTime.now().uptimeNanoseconds + timeoutNanoseconds
-    while DispatchTime.now().uptimeNanoseconds < deadline {
-        if let next = await it.next() {
-            out.append(next)
-            if done(out) { break }
-        } else {
-            break
-        }
+    func fetchAllRemote() async throws -> [M] {
+        remoteFetchCount += 1
+        if let remoteThrows { throw remoteThrows }
+        return remoteItems
     }
-    return out
-}
 
-
-
-/// Helper to await the first N values from an AsyncStream.
-func collect<T: Sendable>(_ stream: AsyncStream<T>, count: Int) async -> [T] {
-    var out: [T] = []
-    out.reserveCapacity(count)
-    var it = stream.makeAsyncIterator()
-    while out.count < count, let next = await it.next() {
-        out.append(next)
+    func store(_ items: [M]) async throws {
+        storeCount += 1
+        localItems = items
+        cachedTimestamp = Date()
     }
-    return out
-}
 
-/// Helper to wait until predicate is satisfied or timeout.
-func awaitUntil(
-    timeoutNanoseconds: UInt64 = 1_000_000_000,
-    pollNanoseconds: UInt64 = 20_000_000,
-    _ predicate: @escaping @Sendable () async -> Bool
-) async -> Bool {
-    let start = DispatchTime.now().uptimeNanoseconds
-    while DispatchTime.now().uptimeNanoseconds - start < timeoutNanoseconds {
-        if await predicate() { return true }
-        try? await Task.sleep(nanoseconds: pollNanoseconds)
+    func cachedAt() async -> Date? {
+        cachedTimestamp
     }
-    return await predicate()
+
+    // MARK: - Repository CRUD (not needed for policy tests; implement trivially)
+
+    func fetchById(_ id: M.ID) async throws -> M? { localItems.first { $0.id == id } }
+
+    func upsert(_ item: M) async throws {
+        if let idx = localItems.firstIndex(where: { $0.id == item.id }) { localItems[idx] = item }
+        else { localItems.append(item) }
+    }
+
+    func upsert(_ items: [M]) async throws {
+        for item in items { try await upsert(item) }
+    }
+
+    func deleteById(_ id: M.ID) async throws {
+        localItems.removeAll { $0.id == id }
+    }
+
+    func deleteAll() async throws {
+        localItems.removeAll()
+    }
+
+    func invalidateCache() async {
+        localItems.removeAll()
+        cachedTimestamp = nil
+    }
 }
