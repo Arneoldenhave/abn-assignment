@@ -8,4 +8,8 @@
 public struct GetLocationsResponse_V1: Codable {
     
     var locations : [Location_DTO_V1]
+    
+    public init(locations: [Location_DTO_V1]) {
+        self.locations = locations
+    }
 }
